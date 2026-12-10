@@ -19,9 +19,17 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(28)
+            // 본문만 스크롤하고 아래 버튼 줄은 스크롤 밖에 고정한다. 창이 화면보다 커질
+            // 수 없게 묶어도(OnboardingWindow) 본문이 그 높이를 넘으면 버튼 줄이 밀려
+            // 나가기 때문이다 — 2026-12 제보: 외부 모니터에서 "계속"/"시작" 버튼이
+            // 화면 밖으로 나가 누를 수 없었다. 본문이 짧으면 지금처럼 가운데 정렬된다.
+            GeometryReader { proxy in
+                ScrollView(.vertical) {
+                    content
+                        .padding(28)
+                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+            }
 
             Divider()
             HStack {
