@@ -209,17 +209,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             .environmentObject(store)
             .environmentObject(loc)
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 620, height: 560),
-                styleMask: [.titled, .closable],
-                backing: .buffered,
-                defer: false
-            )
-            window.title = loc.s("onboarding.welcome.title")
-            window.center()
-            window.contentView = NSHostingView(rootView: view)
-            window.isReleasedWhenClosed = false
+            let window = OnboardingWindow.make(rootView: view, title: loc.s("onboarding.welcome.title"))
+            // 다른 모니터로 옮겨 가면 그 화면에 다시 맞춘다 — 큰 화면에서 작은 화면으로
+            // 끌어 오면 아래 버튼 줄이 화면 밖에 남을 수 있다.
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeScreenNotification,
+                object: window,
+                queue: .main
+            ) { note in
+                guard let window = note.object as? NSWindow else { return }
+                OnboardingWindow.fit(window, on: window.screen)
+            }
             onboardingWindow = window
+        } else if let window = onboardingWindow, !window.isVisible {
+            // 닫았다가 메뉴에서 다시 연 경우. 그사이 모니터 구성이 바뀌었을 수 있다.
+            OnboardingWindow.fit(window, on: NSScreen.main, recenter: true)
         }
         presentWindow(onboardingWindow)
     }
