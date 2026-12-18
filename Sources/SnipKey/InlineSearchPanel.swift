@@ -170,7 +170,10 @@ private struct InlineSearchView: View {
             installKeyMonitor()
         }
         .onDisappear { removeKeyMonitor() }
-        .onChange(of: query) { _ in selection = 0 }
+        .onChange(of: query) { _ in
+            suppressScrollOnSelectionChange = false
+            selection = 0
+        }
         .background(quickPickShortcuts)
     }
 
@@ -252,14 +255,16 @@ private struct InlineSearchView: View {
     private var resultList: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 0) {
+                // Search is capped at 50 results. Keep the visible rows tied to
+                // the current hits instead of recycling lazy rows by position.
+                VStack(spacing: 0) {
                     ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
                         InlineSearchRow(
                             hit: hit,
                             index: index,
                             isSelected: index == selection
                         )
-                        .id(index)
+                        .id(hit.id)
                         .contentShape(Rectangle())
                         .onTapGesture { onPick(hit.snippet) }
                         .onHover { inside in
@@ -275,6 +280,11 @@ private struct InlineSearchView: View {
                     }
                 }
             }
+            .onChange(of: query) { _ in
+                if let first = hits.first {
+                    proxy.scrollTo(first.id, anchor: .top)
+                }
+            }
             .onChange(of: selection) { new in
                 // 호버가 일으킨 변경이면 스크롤하지 않는다. 스크롤하면 정지된 커서 밑으로
                 // 행이 밀려 올라가고, 새로 커서에 닿은 행의 .onHover가 또 selection을 바꿔
@@ -286,7 +296,9 @@ private struct InlineSearchView: View {
                 }
                 // 키보드(화살표) 이동은 플래그가 false라 선택 행을 가운데로 스크롤한다.
                 withAnimation(.easeOut(duration: 0.12)) {
-                    proxy.scrollTo(new, anchor: .center)
+                    if hits.indices.contains(new) {
+                        proxy.scrollTo(hits[new].id, anchor: .center)
+                    }
                 }
             }
         }
